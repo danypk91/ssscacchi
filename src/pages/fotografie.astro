@@ -2,10 +2,14 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { listFolders } from '../lib/r2';
 import PieceIcon from '../components/PieceIcon.astro';
+import { getCollection } from 'astro:content';
 
 const yearFolders = await listFolders('foto/');
-const years = yearFolders
-  .map((prefix) => prefix.replace(/^foto\//, '').replace(/\/$/, ''))
+const externalYears = (await getCollection('album')).map((a) => String(a.data.year));
+const years = [...new Set([
+  ...yearFolders.map((prefix) => prefix.replace(/^foto\//, '').replace(/\/$/, '')),
+  ...externalYears,
+])]
   .filter((y) => /^\d{4}$/.test(y))
   .sort((a, b) => Number(b) - Number(a));
 ---

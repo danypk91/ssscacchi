@@ -90,4 +90,15 @@ const partite = defineCollection({
     }),
 });
 
-export const collections = { notizie, tornei, partite };
+// Album fotografici ospitati altrove (Mega, Google Drive...): nella sezione
+// Fotografie compaiono accanto a quelli su R2 e aprono il link esterno.
+const album = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/album' }),
+  schema: z.object({
+    title: z.string(),
+    year: z.number().int(),
+    link: z.string().url(),
+  }),
+});
+
+export const collections = { notizie, tornei, partite, album };

@@ -2,28 +2,37 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { listFolders } from '../../lib/r2';
 import PieceIcon from '../../components/PieceIcon.astro';
+import { getCollection } from 'astro:content';
 
 export async function getStaticPaths() {
   const yearFolders = await listFolders('foto/');
-  return yearFolders.map((prefix) => {
-    // prefix = "foto/2023/"
-    const year = prefix.replace(/^foto\//, '').replace(/\/$/, '');
-    return { params: { year } };
-  });
+  // prefix = "foto/2023/"
+  const r2Years = yearFolders.map((prefix) => prefix.replace(/^foto\//, '').replace(/\/$/, ''));
+  const externalYears = (await getCollection('album')).map((a) => String(a.data.year));
+  return [...new Set([...r2Years, ...externalYears])].map((year) => ({ params: { year } }));
 }
 
 const { year } = Astro.params;
 const albumFolders = await listFolders(`foto/${year}/`);
 
-const albums = albumFolders.map((prefix) => {
+// Album su R2: pagina galleria interna
+const r2Albums = albumFolders.map((prefix) => {
   // prefix = "foto/2023/2023_xxi_we_valbisagno/"
   const slug = prefix.replace(`foto/${year}/`, '').replace(/\/$/, '');
   const name = slug
     .replace(/^\d{4}_/, '')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
-  return { slug, name };
+  return { name, href: `/fotografie/${year}/${slug}`, external: false };
 });
+
+// Album esterni (Mega, Drive...): src/content/album/*.md
+const externalAlbums = (await getCollection('album'))
+  .filter((a) => String(a.data.year) === year)
+  .map((a) => ({ name: a.data.title, href: a.data.link, external: true }));
+
+const albums = [...r2Albums, ...externalAlbums]
+  .sort((a, b) => a.name.localeCompare(b.name, 'it'));
 ---
 
 <BaseLayout title={`Fotografie ${year}`} description={`Gallerie fotografiche anno ${year} - Circolo Scacchi Santa Sabina`}>
@@ -44,9 +53,19 @@ const albums = albumFolders.map((prefix) => {
       {albums.length > 0 ? (
         <div class="album-grid">
           {albums.map((album) => (
-            <a href={`/fotografie/${year}/${album.slug}`} class="card album-card">
+            <a
+              href={album.href}
+              class="card album-card"
+              {...(album.external ? { target: '_blank', rel: 'noopener' } : {})}
+            >
               <div class="album-icon"><PieceIcon piece="N" /></div>
               <h2 class="album-name">{album.name}</h2>
+              {album.external && (
+                <span class="album-external">
+                  Album esterno
+                  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+              )}
             </a>
           ))}
         </div>
@@ -175,6 +194,16 @@ const albums = albumFolders.map((prefix) => {
     font-size: 1rem;
     font-weight: 600;
     color: var(--text-primary);
+    position: relative;
+  }
+
+  .album-external {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
     position: relative;
   }
 
